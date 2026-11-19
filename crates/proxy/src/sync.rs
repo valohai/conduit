@@ -1,3 +1,5 @@
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use conduit_core::config::{LLM_API_KEY_ENV_VAR, ValohaiLlmConfig};
@@ -22,11 +24,34 @@ pub fn forwarding_status(config: &ValohaiLlmConfig) -> String {
     }
 }
 
-pub async fn valohai_llm_poster(storages: Storages, config: Config, http_client: reqwest::Client) {
+// Recorded calls without X-VH- headers in this run; `list_unsent` never picks
+// them, so they are counted here to tell the user why nothing gets sent.
+#[derive(Clone, Default)]
+pub struct LocalOnlyCalls(Arc<AtomicU64>);
+
+impl LocalOnlyCalls {
+    pub fn add_one(&self) {
+        self.0.fetch_add(1, Ordering::Relaxed);
+    }
+
+    pub fn take(&self) -> u64 {
+        self.0.swap(0, Ordering::Relaxed)
+    }
+}
+
+pub async fn valohai_llm_poster(
+    storages: Storages,
+    config: Config,
+    http_client: reqwest::Client,
+    local_only_calls: LocalOnlyCalls,
+) {
     let api_key = &config.valohai_llm.api_key;
     let endpoint = format!("{}/api/ingest/transits/", config.valohai_llm.url);
 
     let mut interval = tokio::time::interval(SYNC_FLUSH_INTERVAL);
+    // the hint on tagging is worth one info line; repeating it every flush would
+    // bury the rest of the log under a steady stream of untagged calls
+    let mut told_local_only = false;
 
     loop {
         interval.tick().await;
@@ -34,6 +59,26 @@ pub async fn valohai_llm_poster(storages: Storages, config: Config, http_client:
         if sent > 0 {
             let records = if sent == 1 { "record" } else { "records" };
             tracing::info!("sent {sent} usage {records} to Valohai LLM");
+        }
+
+        let local_only = local_only_calls.take();
+        if local_only == 0 {
+            continue;
+        }
+        let (calls, stay) = if local_only == 1 {
+            ("call", "stays")
+        } else {
+            ("calls", "stay")
+        };
+        if std::mem::replace(&mut told_local_only, true) {
+            tracing::debug!(
+                "{local_only} more recorded {calls} had no X-VH- headers and {stay} local"
+            );
+        } else {
+            tracing::info!(
+                "{local_only} recorded {calls} had no X-VH- headers and {stay} local; \
+                 add an X-VH-Tag-<key> header (e.g. X-VH-Tag-Context) to forward them"
+            );
         }
     }
 }

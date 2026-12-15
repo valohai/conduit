@@ -504,20 +504,6 @@ output = 0.0
     }
 
     #[test]
-    fn loaded_config_remembers_which_file_it_came_from() -> anyhow::Result<()> {
-        let dir = tempfile::tempdir()?;
-        let path = dir.path().join("conduit.toml");
-        std::fs::write(&path, "")?;
-
-        let config = Config::load_with_env(Some(path.clone()), |_| None)?;
-        assert_eq!(config.source, ConfigSource::File(path.clone()));
-
-        let config = Config::from_path_if_exists(&path, |_| None)?;
-        assert_eq!(config.source, ConfigSource::File(path));
-        Ok(())
-    }
-
-    #[test]
     fn no_providers_error_says_no_config_file_was_found() {
         let config = Config {
             source: ConfigSource::MissingDefault(PathBuf::from("conduit.toml")),

@@ -5,13 +5,14 @@ use uuid::Uuid;
 use axum::http::HeaderMap;
 
 use crate::frame::Frame;
-use crate::inspect::{Inspector, Report, ReportPayload};
+use crate::inspect::{Inspector, Report, ReportPayload, vh_headers};
 
 pub struct UsageInspector {
     transit_id: Uuid,
     provider: Provider,
     model: Option<String>,
     usage: Option<Value>,
+    has_vh_headers: bool,
 }
 
 impl UsageInspector {
@@ -21,13 +22,15 @@ impl UsageInspector {
             provider,
             model: None,
             usage: None,
+            has_vh_headers: false,
         }
     }
 }
 
 impl Inspector for UsageInspector {
-    fn on_request(&mut self, _headers: &HeaderMap, body_json: Option<&Value>) {
+    fn on_request(&mut self, headers: &HeaderMap, body_json: Option<&Value>) {
         self.model = body_json.and_then(|b| b["model"].as_str().map(String::from));
+        self.has_vh_headers = vh_headers(headers).next().is_some();
     }
 
     fn on_frame(&mut self, frame: &Frame) {
@@ -48,6 +51,7 @@ impl Inspector for UsageInspector {
                     provider: self.provider,
                     model: self.model.take(),
                     usage,
+                    has_vh_headers: self.has_vh_headers,
                 },
             })
             .into_iter()

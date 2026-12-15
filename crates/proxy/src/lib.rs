@@ -47,7 +47,6 @@ struct ProviderContext {
 }
 
 pub async fn start(config: Config, storages: Storages) -> anyhow::Result<()> {
-    config.ensure_providers()?;
     let (report_tx, report_rx) = mpsc::unbounded_channel();
     tokio::spawn(report_processor(report_rx, storages.clone()));
 

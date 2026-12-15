@@ -550,18 +550,4 @@ output = 0.0
             )
         );
     }
-
-    #[test]
-    fn no_providers_error_for_a_config_built_in_code_mentions_no_file() {
-        let err = Config::default()
-            .ensure_providers()
-            .unwrap_err()
-            .to_string();
-        assert_eq!(
-            err,
-            format!(
-                "No providers configured. Add a `[providers.<name>]` section (see {EXAMPLE_CONFIG_URL})."
-            )
-        );
-    }
 }

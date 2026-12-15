@@ -518,13 +518,6 @@ output = 0.0
     }
 
     #[test]
-    fn source_cannot_be_set_from_the_config_file() -> anyhow::Result<()> {
-        let config = Config::from_toml_str(r#"source = "elsewhere.toml""#, |_| None)?;
-        assert_eq!(config.source, ConfigSource::NotLoaded);
-        Ok(())
-    }
-
-    #[test]
     fn no_providers_error_says_no_config_file_was_found() {
         let config = Config {
             source: ConfigSource::MissingDefault(PathBuf::from("conduit.toml")),

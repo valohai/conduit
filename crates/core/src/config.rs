@@ -176,16 +176,17 @@ impl Config {
 
     fn no_providers_message(&self) -> String {
         let section = format!("a `[providers.<name>]` section (see {EXAMPLE_CONFIG_URL})");
-        let elsewhere = format!("use --config or {CONFIG_ENV_VAR} to point elsewhere");
         match &self.source {
             ConfigSource::NotLoaded => format!("No providers configured. Add {section}."),
             // `./conduit.toml` makes it clear the working directory was searched
             ConfigSource::MissingDefault(path) => format!(
-                "No providers configured: there is no config file at {}. Create one with {section}, or {elsewhere}.",
+                "No providers configured: there is no config file at {}. Create one with {section}, \
+                 or use --config or {CONFIG_ENV_VAR} to point elsewhere.",
                 Path::new(".").join(path).display()
             ),
+            // not the env var: when this file came from --config, the flag wins over it
             ConfigSource::File(path) => format!(
-                "No providers configured in {}. Add {section}, or {elsewhere}.",
+                "No providers configured in {}. Add {section}, or use --config to point elsewhere.",
                 path.display()
             ),
         }
@@ -552,7 +553,7 @@ output = 0.0
             format!(
                 "No providers configured in configs/other.toml. \
                  Add a `[providers.<name>]` section (see {EXAMPLE_CONFIG_URL}), \
-                 or use --config or CONDUIT_CONFIG to point elsewhere."
+                 or use --config to point elsewhere."
             )
         );
     }

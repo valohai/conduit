@@ -243,6 +243,7 @@ impl ValohaiLlmConfig {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::MAIN_SEPARATOR;
 
     #[test]
     fn parse_listen() -> anyhow::Result<()> {
@@ -523,9 +524,11 @@ output = 0.0
         let err = config.ensure_providers().unwrap_err().to_string();
         assert_eq!(
             err,
-            "No providers configured: there is no config file at ./conduit.toml. \
-             Create one with a `[providers.<name>]` section (see conduit.example.toml), \
-             or use --config or CONDUIT_CONFIG to point elsewhere."
+            format!(
+                "No providers configured: there is no config file at .{MAIN_SEPARATOR}conduit.toml. \
+                 Create one with a `[providers.<name>]` section (see conduit.example.toml), \
+                 or use --config or CONDUIT_CONFIG to point elsewhere."
+            )
         );
     }
 
@@ -542,7 +545,6 @@ output = 0.0
              Add a `[providers.<name>]` section (see conduit.example.toml), \
              or use --config or CONDUIT_CONFIG to point elsewhere."
         );
-        assert!(!err.contains("./conduit.toml"));
     }
 
     #[test]

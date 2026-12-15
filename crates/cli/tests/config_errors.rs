@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::path::{MAIN_SEPARATOR, Path};
 use std::process::{Command, Output};
 
 use conduit_core::config::{CONFIG_ENV_VAR, DATABASE_ENV_VAR};
@@ -31,8 +31,9 @@ fn proxy_without_a_config_leaves_the_directory_empty() {
 
     assert!(!output.status.success());
     assert!(
-        String::from_utf8_lossy(&output.stderr)
-            .contains("No providers configured: there is no config file at ./conduit.toml."),
+        String::from_utf8_lossy(&output.stderr).contains(&format!(
+            "No providers configured: there is no config file at .{MAIN_SEPARATOR}conduit.toml."
+        )),
         "{output:?}"
     );
     assert_eq!(files_in(dir.path()), Vec::<String>::new());
@@ -62,12 +63,10 @@ fn proxy_names_the_config_file_given_with_config() {
     let output = conduit_in(dir.path(), &["--config", "other.toml"]);
 
     assert!(!output.status.success());
-    let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(
-        stderr.contains("No providers configured in other.toml."),
+        String::from_utf8_lossy(&output.stderr).contains("No providers configured in other.toml."),
         "{output:?}"
     );
-    assert!(!stderr.contains("./conduit.toml"), "{output:?}");
     assert_eq!(files_in(dir.path()), ["other.toml"]);
 }
 

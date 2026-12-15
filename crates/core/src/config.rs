@@ -80,6 +80,14 @@ pub const CONFIG_ENV_VAR: &str = "CONDUIT_CONFIG";
 pub const DATABASE_ENV_VAR: &str = "CONDUIT_DATABASE";
 pub const LLM_URL_ENV_VAR: &str = "VALOHAI_LLM_URL";
 pub const LLM_API_KEY_ENV_VAR: &str = "VALOHAI_LLM_API_KEY";
+const EXAMPLE_CONFIG_URL: &str = concat!(
+    env!("CARGO_PKG_REPOSITORY"),
+    "/blob/main/conduit.example.toml"
+);
+const _: () = assert!(
+    !env!("CARGO_PKG_REPOSITORY").is_empty(),
+    "EXAMPLE_CONFIG_URL needs `repository` in Cargo.toml"
+);
 
 impl Config {
     pub fn load(explicit_path: Option<PathBuf>) -> anyhow::Result<Self> {
@@ -167,7 +175,7 @@ impl Config {
     }
 
     fn no_providers_message(&self) -> String {
-        let section = "a `[providers.<name>]` section (see conduit.example.toml)";
+        let section = format!("a `[providers.<name>]` section (see {EXAMPLE_CONFIG_URL})");
         let elsewhere = format!("use --config or {CONFIG_ENV_VAR} to point elsewhere");
         match &self.source {
             ConfigSource::NotLoaded => format!("No providers configured. Add {section}."),
@@ -526,7 +534,7 @@ output = 0.0
             err,
             format!(
                 "No providers configured: there is no config file at .{MAIN_SEPARATOR}conduit.toml. \
-                 Create one with a `[providers.<name>]` section (see conduit.example.toml), \
+                 Create one with a `[providers.<name>]` section (see {EXAMPLE_CONFIG_URL}), \
                  or use --config or CONDUIT_CONFIG to point elsewhere."
             )
         );
@@ -541,9 +549,11 @@ output = 0.0
         let err = config.ensure_providers().unwrap_err().to_string();
         assert_eq!(
             err,
-            "No providers configured in configs/other.toml. \
-             Add a `[providers.<name>]` section (see conduit.example.toml), \
-             or use --config or CONDUIT_CONFIG to point elsewhere."
+            format!(
+                "No providers configured in configs/other.toml. \
+                 Add a `[providers.<name>]` section (see {EXAMPLE_CONFIG_URL}), \
+                 or use --config or CONDUIT_CONFIG to point elsewhere."
+            )
         );
     }
 
@@ -555,7 +565,9 @@ output = 0.0
             .to_string();
         assert_eq!(
             err,
-            "No providers configured. Add a `[providers.<name>]` section (see conduit.example.toml)."
+            format!(
+                "No providers configured. Add a `[providers.<name>]` section (see {EXAMPLE_CONFIG_URL})."
+            )
         );
     }
 }

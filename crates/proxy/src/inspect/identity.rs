@@ -6,7 +6,7 @@ use serde_json::Value;
 use uuid::Uuid;
 
 use crate::frame::Frame;
-use crate::inspect::{Inspector, Report, ReportPayload};
+use crate::inspect::{Inspector, Report, ReportPayload, vh_headers};
 
 pub struct IdentityInspector {
     transit_id: Uuid,
@@ -30,14 +30,8 @@ impl IdentityInspector {
 
 impl Inspector for IdentityInspector {
     fn on_request(&mut self, headers: &HeaderMap, _body_json: Option<&Value>) {
-        for (name, value) in headers.iter() {
-            let name_str = name.as_str();
-            if name_str.starts_with("x-vh-")
-                && let Ok(val) = value.to_str()
-            {
-                self.vh_headers
-                    .insert(name_str.to_string(), val.to_string());
-            }
+        for (name, value) in vh_headers(headers) {
+            self.vh_headers.insert(name.to_string(), value.to_string());
         }
     }
 

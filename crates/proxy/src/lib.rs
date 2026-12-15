@@ -345,7 +345,11 @@ pub(crate) mod testutil {
             &self,
             _declarations: Vec<UsageDeclaration>,
         ) -> Pin<Box<dyn Future<Output = anyhow::Result<()>> + Send + '_>> {
-            Box::pin(async { Ok(()) })
+            let fail = self.fail_stores;
+            Box::pin(async move {
+                anyhow::ensure!(!fail, "storage is failing");
+                Ok(())
+            })
         }
 
         fn list_transits(

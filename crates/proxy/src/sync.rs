@@ -41,8 +41,8 @@ fn loggable_url(url: &str) -> String {
     url.as_str().trim_end_matches('/').to_string()
 }
 
-// Recorded calls without X-VH- headers in this run; `list_unsent` never picks
-// them, so they are counted here to tell the user why nothing gets sent.
+// Recorded calls with usage but without X-VH- headers in this run; `list_unsent`
+// never picks them, so they are counted here to tell the user why nothing gets sent.
 #[derive(Clone, Default)]
 pub struct LocalOnlyCalls(Arc<AtomicU64>);
 

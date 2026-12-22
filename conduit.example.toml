@@ -27,6 +27,8 @@ upstream = "https://httpbin.org/"
 # cached_input = 0.0042    # optional, defaults to 0.1x of input
 # cache_write_5m = 0.0525  # optional, defaults to 1.25x of input
 # cache_write_1h = 0.084   # optional, defaults to 2x of input
+# cache_write_30m = 0.0525 # optional, OpenAI-style writes, defaults to 1.25x of input
+# cache_write_12h = 0.105  # optional, OpenAI-style writes, defaults to 2.5x of input
 
 # Timeouts for requests to providers, in seconds; 0 disables one. There is no total
 # deadline; the idle timeout ends a response that sends nothing for that long.

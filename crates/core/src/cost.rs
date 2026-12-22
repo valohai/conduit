@@ -84,7 +84,7 @@ fn estimate_cost_with(custom: Option<&Value>, provider: Provider, model: &str, u
     let cache_write_5m_tokens = split_tokens("ephemeral_5m_input_tokens")
         .max(cache_write_tokens.saturating_sub(cache_write_1h_tokens));
 
-    let prompt_tokens = input_tokens + cache_read_tokens + cache_write_tokens;
+    let prompt_tokens = input_tokens.saturating_add(cache_read_tokens).saturating_add(cache_write_tokens);
     let rates = match rates.long_prompt {
         Some((threshold, long_rates)) if prompt_tokens > threshold => *long_rates,
         _ => rates,
@@ -477,6 +477,13 @@ mod tests {
         });
         let cost = estimate_cost_with(Some(&custom), Provider::Unknown, "jev-1", &usage);
         assert_eq!(cost, Some(4.0 + 8.0));
+    }
+
+    #[test]
+    fn overflowing_prompt_length_pays_the_higher_tier() {
+        let usage = json!({"input_tokens": 1, "cache_read_input_tokens": u64::MAX});
+        let cost = estimate_cost(Provider::Anthropic, "claude-haiku-5-5", &usage);
+        assert_eq!(cost, Some(0.05 * u64::MAX as f64 / 1_000_000.0));
     }
 
     #[test]

@@ -266,6 +266,7 @@ mod tests {
         assert_eq!(cost("claude-opus-5-20260101"), Some(5.0));
         // also matches "claude-opus-4", which is priced at 15.0
         assert_eq!(cost("claude-opus-4-8"), Some(5.0));
+        assert_eq!(cost("claude-3-opus-20240229"), Some(15.0));
     }
 
     #[test]

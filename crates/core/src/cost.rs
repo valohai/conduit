@@ -55,12 +55,14 @@ fn estimate_cost_with(custom: Option<&Value>, provider: Provider, model: &str, u
     let input_tokens = input_tokens.unwrap_or(0);
     let output_tokens = output_tokens.unwrap_or(0);
 
-    let cached_tokens = input_details
-        // OpenAI Responses, OpenAI Chat Completions; already counted in the input total
-        .and_then(|d| d.get("cached_tokens"))
-        .and_then(|v| v.as_u64())
-        .unwrap_or(0);
-    let uncached_input_tokens = input_tokens.saturating_sub(cached_tokens);
+    // OpenAI Responses, OpenAI Chat Completions; already counted in the input total
+    let input_detail = |path: &str| input_details.and_then(|d| d.pointer(path)).and_then(|v| v.as_u64()).unwrap_or(0);
+    let cached_tokens = input_detail("/cached_tokens");
+    let included_write_tokens = input_detail("/cache_write_tokens");
+    let uncached_input_tokens = input_tokens.saturating_sub(cached_tokens).saturating_sub(included_write_tokens);
+    // only OpenAI Responses offers the 12-hour lifetime and splits the writes by it
+    let write_12h_tokens = input_detail("/cache_write_tokens_details/ttl_12h_tokens").min(included_write_tokens);
+    let write_30m_tokens = included_write_tokens - write_12h_tokens;
 
     let cache_read_tokens = usage
         // Anthropic Messages
@@ -99,6 +101,8 @@ fn estimate_cost_with(custom: Option<&Value>, provider: Provider, model: &str, u
         + cache_read_rate      * cache_read_tokens     as f64 / 1_000_000.0
         + rates.cache_write_5m * cache_write_5m_tokens as f64 / 1_000_000.0
         + rates.cache_write_1h * cache_write_1h_tokens as f64 / 1_000_000.0
+        + rates.cache_write_30m * write_30m_tokens     as f64 / 1_000_000.0
+        + rates.cache_write_12h * write_12h_tokens     as f64 / 1_000_000.0
     ;
 
     if provider == Provider::OpenAI {
@@ -162,12 +166,18 @@ const CACHED_INPUT_MULTIPLIER: f64 = 0.1;
 const CACHE_WRITE_5M_MULTIPLIER: f64 = 1.25;
 const CACHE_WRITE_1H_MULTIPLIER: f64 = 2.0;
 
+// https://developers.openai.com/api/docs/guides/prompt-caching
+const CACHE_WRITE_30M_MULTIPLIER: f64 = 1.25;
+const CACHE_WRITE_12H_MULTIPLIER: f64 = 2.5;
+
 struct PriceRates {
     input: f64,  // dollars per MTok (million tokens)
     output: f64, // dollars per Mtok
     cached_input: Option<f64>,
     cache_write_5m: f64,
     cache_write_1h: f64,
+    cache_write_30m: f64,
+    cache_write_12h: f64,
     long_prompt: Option<(u64, Box<PriceRates>)>,
 }
 
@@ -225,6 +235,8 @@ fn parse_rates(v: &Value) -> Option<PriceRates> {
         cached_input: v.get("cached_input").and_then(|r| r.as_f64()),
         cache_write_5m: rate_or("cache_write_5m", CACHE_WRITE_5M_MULTIPLIER),
         cache_write_1h: rate_or("cache_write_1h", CACHE_WRITE_1H_MULTIPLIER),
+        cache_write_30m: rate_or("cache_write_30m", CACHE_WRITE_30M_MULTIPLIER),
+        cache_write_12h: rate_or("cache_write_12h", CACHE_WRITE_12H_MULTIPLIER),
         long_prompt: v
             .get("long_prompt")
             .and_then(|tier| Some((tier.get("tokens")?.as_u64()?, Box::new(parse_rates(tier)?)))),
@@ -330,6 +342,34 @@ mod tests {
     }
 
     #[test]
+    fn openai_cache_writes_price_by_lifetime() {
+        let responses = json!({
+            "input_tokens": 12_000_000,
+            "input_tokens_details": {
+                "cached_tokens": 4_000_000,
+                "cache_write_tokens": 7_000_000,
+                "cache_write_tokens_details": {"ttl_30m_tokens": 3_000_000, "ttl_12h_tokens": 4_000_000},
+            },
+        });
+        let custom = json!({"gpt-": {"input": 1.0, "output": 0.0, "cached_input": 0.1}});
+        let cost = estimate_cost_with(Some(&custom), Provider::OpenAI, "gpt-5.6-luna", &responses);
+        assert_eq!(cost, Some(1.0 + 0.4 + 3.75 + 10.0));
+
+        // long prompts double the write rates too
+        let cost = estimate_cost(Provider::OpenAI, "gpt-6-astra", &responses);
+        assert_eq!(cost, Some(20.0 + 8.0 + 75.0 + 200.0));
+
+        let chat_completions = json!({"prompt_tokens": 2_000_000, "prompt_tokens_details": {"cache_write_tokens": 1_000_000}});
+        let cost = estimate_cost_with(
+            Some(&custom),
+            Provider::OpenAI,
+            "gpt-5.6-luna",
+            &chat_completions,
+        );
+        assert_eq!(cost, Some(1.0 + 1.25));
+    }
+
+    #[test]
     fn configured_prefix_prices_unknown_model() {
         let custom = json!({"jev-": {"input": 0.042, "output": 0.0}});
         let usage = json!({"input_tokens": 1_000_000, "output_tokens": 2_000_000});
@@ -423,6 +463,17 @@ mod tests {
 
         let cost = estimate_cost_with(Some(&custom), Provider::Unknown, "kuu-1", &usage);
         assert_eq!(cost, Some(0.4));
+
+        let custom = json!({"jev-": {"input": 4.0, "output": 0.0, "cache_write_30m": 4.0, "cache_write_12h": 8.0}});
+        let usage = json!({
+            "input_tokens": 2_000_000,
+            "input_tokens_details": {
+                "cache_write_tokens": 2_000_000,
+                "cache_write_tokens_details": {"ttl_12h_tokens": 1_000_000},
+            },
+        });
+        let cost = estimate_cost_with(Some(&custom), Provider::Unknown, "jev-1", &usage);
+        assert_eq!(cost, Some(4.0 + 8.0));
     }
 
     #[test]

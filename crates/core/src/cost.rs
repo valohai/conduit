@@ -145,7 +145,7 @@ fn estimate_cost_with(custom: Option<&Value>, provider: Provider, model: &str, u
         // https://platform.claude.com/docs/en/about-claude/pricing#fast-mode-pricing
         // > Fast mode pricing stacks with other pricing modifiers [prompt caching, data residency]
         // every model with fast mode bills it at 2x its standard input and output price:
-        // Fable 5.2 and Mythos 5.2 16 / 80, Opus 5.5 8 / 40, Opus 5 and Opus 4.8 10 / 50
+        // Fable 5.2 and Mythos 5.2 16 / 80, Opus 5.5 and Opus 5.6 8 / 40, Opus 5 and Opus 4.8 10 / 50
         if let Some(speed) = usage.get("speed") && speed.as_str() == Some("fast") {
                 cost *= 2.0;
         }
@@ -156,8 +156,8 @@ fn estimate_cost_with(custom: Option<&Value>, provider: Provider, model: &str, u
     Some(cost)
 }
 
-// reads deviate on Opus 5.5 and Sonnet 5.5 (0.05x) and Fable 5.1, Fable 5.2, Mythos 5.1
-// and Mythos 5.2 (0.025x), so their price entries need an explicit `cached_input`
+// reads deviate on Opus 5.5, Opus 5.6, Sonnet 5.5 and Sonnet 5.6 (0.05x) and Fable 5.1,
+// Fable 5.2, Mythos 5.1 and Mythos 5.2 (0.025x), so their price entries need an explicit `cached_input`
 const CACHED_INPUT_MULTIPLIER: f64 = 0.1;
 const CACHE_WRITE_5M_MULTIPLIER: f64 = 1.25;
 const CACHE_WRITE_1H_MULTIPLIER: f64 = 2.0;
@@ -262,6 +262,7 @@ mod tests {
         let usage = json!({"input_tokens": 1_000_000});
         let cost = |model| estimate_cost(Provider::Anthropic, model, &usage);
         assert_eq!(cost("claude-opus-5-5"), Some(4.0));
+        assert_eq!(cost("claude-opus-5-6"), Some(4.0));
         assert_eq!(cost("claude-opus-5-20260101"), Some(5.0));
         // also matches "claude-opus-4", which is priced at 15.0
         assert_eq!(cost("claude-opus-4-8"), Some(5.0));

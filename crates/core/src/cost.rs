@@ -267,6 +267,9 @@ mod tests {
         let usage = json!({"input_tokens": 1_000_000, "output_tokens": 2_000_000});
         let cost = estimate_cost(Provider::OpenAI, "gpt-5.4-mini", &usage).unwrap(); // also matches "gpt-5.4" and "gpt-5"
         assert_eq!(cost, 0.75 + (4.5 * 2.0));
+
+        let cost = estimate_cost(Provider::OpenAI, "gpt-5.6", &usage).unwrap(); // an alias of GPT-5.6 Sol, also matches "gpt-5"
+        assert_eq!(cost, 10.0 + (45.0 * 2.0));
     }
 
     #[test]

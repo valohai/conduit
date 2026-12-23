@@ -205,6 +205,10 @@ pub struct ModelPricing {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cache_write_1h: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cache_write_30m: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cache_write_12h: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub long_prompt: Option<LongPromptPricing>,
 }
 
@@ -220,6 +224,10 @@ pub struct LongPromptPricing {
     pub cache_write_5m: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cache_write_1h: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cache_write_30m: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cache_write_12h: Option<f64>,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq)]
@@ -548,6 +556,8 @@ output = 0.0
                 cached_input: None,
                 cache_write_5m: None,
                 cache_write_1h: None,
+                cache_write_30m: None,
+                cache_write_12h: None,
                 long_prompt: None,
             }
         );
